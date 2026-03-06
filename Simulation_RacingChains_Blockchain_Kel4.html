@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blockchain Racing Chain Demo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --bg: #050a0f;
+    --panel: #0a1520;
+    --border: #0f3050;
+    --honest: #00e5ff;
+    --attacker: #ff3d71;
+    --gold: #ffd700;
+    --text: #a0c8e0;
+    --green: #00ff88;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse at 20% 20%, rgba(0,229,255,0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(255,61,113,0.04) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.2rem, 3vw, 1.8rem);
+    text-align: center;
+    color: var(--gold);
+    letter-spacing: 3px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 20px rgba(255,215,0,0.4);
+  }
+
+  .subtitle {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text);
+    opacity: 0.6;
+    margin-bottom: 20px;
+    letter-spacing: 2px;
+  }
+
+  .scoreboard {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+
+  .score-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .score-card.honest { border-color: var(--honest); }
+  .score-card.attacker { border-color: var(--attacker); }
+
+  .score-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .score-card.honest::before { background: var(--honest); box-shadow: 0 0 10px var(--honest); }
+  .score-card.attacker::before { background: var(--attacker); box-shadow: 0 0 10px var(--attacker); }
+
+  .score-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    opacity: 0.7;
+    margin-bottom: 4px;
+  }
+  .score-card.honest .score-label { color: var(--honest); }
+  .score-card.attacker .score-label { color: var(--attacker); }
+
+  .score-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 8px;
+  }
+
+  .score-blocks {
+    font-size: 2rem;
+    font-weight: 900;
+    font-family: 'Orbitron', monospace;
+  }
+  .score-card.honest .score-blocks { color: var(--honest); text-shadow: 0 0 15px var(--honest); }
+  .score-card.attacker .score-blocks { color: var(--attacker); text-shadow: 0 0 15px var(--attacker); }
+
+  .score-sub { font-size: 0.7rem; opacity: 0.5; margin-top: 2px; }
+
+  .vs-badge {
+    text-align: center;
+    font-family: 'Orbitron', monospace;
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 20px var(--gold);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.95); }
+  }
+
+  .hash-rate-bar {
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .hash-rate-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease;
+  }
+  .honest .hash-rate-fill { background: var(--honest); box-shadow: 0 0 8px var(--honest); }
+  .attacker .hash-rate-fill { background: var(--attacker); box-shadow: 0 0 8px var(--attacker); }
+
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+
+  .controls-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: var(--gold);
+    margin-bottom: 14px;
+  }
+
+  .slider-row {
+    display: grid;
+    grid-template-columns: 180px 1fr 60px;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .slider-label { font-size: 0.75rem; opacity: 0.8; }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: pointer;
+    box-shadow: 0 0 8px var(--gold);
+  }
+
+  .slider-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    color: var(--gold);
+    text-align: right;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    padding: 10px 20px;
+    border-radius: 4px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: transparent;
+  }
+
+  .btn-start {
+    color: var(--green);
+    border-color: var(--green);
+  }
+  .btn-start:hover { background: rgba(0,255,136,0.1); box-shadow: 0 0 15px rgba(0,255,136,0.2); }
+
+  .btn-stop {
+    color: var(--attacker);
+    border-color: var(--attacker);
+  }
+  .btn-stop:hover { background: rgba(255,61,113,0.1); }
+
+  .btn-reset {
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .btn-reset:hover { background: rgba(255,255,255,0.05); }
+
+  .chains-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .chain-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    min-height: 280px;
+  }
+  .chain-panel.honest { border-color: rgba(0,229,255,0.3); }
+  .chain-panel.attacker { border-color: rgba(255,61,113,0.3); }
+
+  .chain-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chain-panel.honest .chain-title { color: var(--honest); }
+  .chain-panel.attacker .chain-title { color: var(--attacker); }
+
+  .chain-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    animation: blink 1s infinite;
+  }
+  .honest .dot { background: var(--honest); box-shadow: 0 0 6px var(--honest); }
+  .attacker .dot { background: var(--attacker); box-shadow: 0 0 6px var(--attacker); }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .blocks-track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .block-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    border: 1px solid;
+    animation: blockIn 0.3s ease;
+  }
+
+  @keyframes blockIn {
+    from { opacity: 0; transform: scale(0.8) translateY(-4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .block-chip.honest-block {
+    background: rgba(0,229,255,0.08);
+    border-color: rgba(0,229,255,0.4);
+    color: var(--honest);
+  }
+  .block-chip.attacker-block {
+    background: rgba(255,61,113,0.08);
+    border-color: rgba(255,61,113,0.4);
+    color: var(--attacker);
+  }
+  .block-chip.genesis {
+    background: rgba(255,215,0,0.1);
+    border-color: rgba(255,215,0,0.5);
+    color: var(--gold);
+  }
+
+  .event-log {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+
+  .log-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+
+  .log-entry {
+    font-size: 0.7rem;
+    line-height: 1.6;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-time { opacity: 0.4; margin-right: 8px; }
+  .log-honest { color: var(--honest); }
+  .log-attacker { color: var(--attacker); }
+  .log-system { color: var(--gold); }
+  .log-winner { color: var(--green); font-weight: bold; }
+
+  .status-banner {
+    display: none;
+    text-align: center;
+    padding: 14px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.9rem;
+    letter-spacing: 2px;
+    animation: bannerIn 0.5s ease;
+  }
+
+  @keyframes bannerIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .banner-honest {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid var(--honest);
+    color: var(--honest);
+    box-shadow: 0 0 30px rgba(0,229,255,0.15);
+  }
+  .banner-attacker {
+    background: rgba(255,61,113,0.1);
+    border: 1px solid var(--attacker);
+    color: var(--attacker);
+    box-shadow: 0 0 30px rgba(255,61,113,0.15);
+  }
+
+  .progress-race {
+    background: rgba(255,255,255,0.03);
+    border-radius: 4px;
+    height: 24px;
+    margin-bottom: 20px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--border);
+  }
+
+  .progress-honest-bar {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: linear-gradient(90deg, rgba(0,229,255,0.3), rgba(0,229,255,0.6));
+    transition: width 0.4s ease;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-size: 0.65rem;
+    color: var(--honest);
+    font-family: 'Orbitron', monospace;
+  }
+
+  .progress-attacker-bar {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    background: linear-gradient(270deg, rgba(255,61,113,0.3), rgba(255,61,113,0.6));
+    transition: width 0.4s ease;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: 8px;
+    font-size: 0.65rem;
+    color: var(--attacker);
+    font-family: 'Orbitron', monospace;
+  }
+
+  .info-box {
+    background: rgba(255,215,0,0.05);
+    border: 1px solid rgba(255,215,0,0.2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 0.72rem;
+    line-height: 1.7;
+    color: rgba(255,215,0,0.8);
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 600px) {
+    .chains-container { grid-template-columns: 1fr; }
+    .scoreboard { grid-template-columns: 1fr auto 1fr; }
+    .slider-row { grid-template-columns: 130px 1fr 50px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>⛓ BLOCKCHAIN RACING CHAIN</h1>
+<p class="subtitle">51% ATTACK SIMULATION · LONGEST CHAIN RULE</p>
+
+<div class="info-box">
+  📖 <strong>Konsep:</strong> Dalam blockchain, rantai yang SAH adalah rantai TERPANJANG (longest chain rule). Seorang penyerang (attacker) mencoba membangun chain tersembunyi lebih panjang dari jaringan jujur. Jika berhasil, ia bisa melakukan double-spend. Ini membutuhkan lebih dari 51% hash power jaringan.
+</div>
+
+<div class="scoreboard">
+  <div class="score-card honest">
+    <div class="score-label">HONEST NETWORK</div>
+    <div class="score-name">⬡ Jaringan Jujur</div>
+    <div class="score-blocks" id="honest-count">1</div>
+    <div class="score-sub">blocks mined</div>
+    <div class="hash-rate-bar honest">
+      <div class="hash-rate-fill" id="honest-bar" style="width:65%"></div>
+    </div>
+    <div class="score-sub" id="honest-pct">Hash Power: 65%</div>
+  </div>
+
+  <div class="vs-badge">VS</div>
+
+  <div class="score-card attacker">
+    <div class="score-label">ATTACKER CHAIN</div>
+    <div class="score-name">☠ Penyerang</div>
+    <div class="score-blocks" id="attacker-count">1</div>
+    <div class="score-sub">blocks mined</div>
+    <div class="hash-rate-bar attacker">
+      <div class="hash-rate-fill" id="attacker-bar" style="width:35%"></div>
+    </div>
+    <div class="score-sub" id="attacker-pct">Hash Power: 35%</div>
+  </div>
+</div>
+
+<div class="progress-race" id="race-bar">
+  <div class="progress-honest-bar" id="prog-honest" style="width:50%">Jujur</div>
+  <div class="progress-attacker-bar" id="prog-attacker" style="width:50%">Penyerang</div>
+</div>
+
+<div class="status-banner" id="status-banner"></div>
+
+<div class="controls">
+  <div class="controls-title">⚙ PENGATURAN SIMULASI</div>
+
+  <div class="slider-row">
+    <span class="slider-label">Hash Power Penyerang</span>
+    <input type="range" id="attacker-power" min="10" max="90" value="35" oninput="updatePower(this.value)">
+    <span class="slider-val" id="power-val">35%</span>
+  </div>
+
+  <div class="slider-row">
+    <span class="slider-label">Kecepatan Simulasi</span>
+    <input type="range" id="sim-speed" min="1" max="10" value="5">
+    <span class="slider-val" id="speed-val">5x</span>
+  </div>
+
+  <div class="slider-row">
+    <span class="slider-label">Target Blocks</span>
+    <input type="range" id="target-blocks" min="10" max="50" value="20" oninput="document.getElementById('target-val').textContent=this.value">
+    <span class="slider-val" id="target-val">20</span>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-start" onclick="startRace()">▶ MULAI RACE</button>
+    <button class="btn-stop" onclick="stopRace()">■ STOP</button>
+    <button class="btn-reset" onclick="resetRace()">↺ RESET</button>
+  </div>
+</div>
+
+<div class="chains-container">
+  <div class="chain-panel honest">
+    <div class="chain-title">
+      <div class="dot"></div>
+      HONEST NETWORK CHAIN
+    </div>
+    <div class="blocks-track" id="honest-chain">
+      <div class="block-chip genesis">🏁 #0 GENESIS</div>
+    </div>
+  </div>
+
+  <div class="chain-panel attacker">
+    <div class="chain-title">
+      <div class="dot"></div>
+      ATTACKER'S SECRET CHAIN
+    </div>
+    <div class="blocks-track" id="attacker-chain">
+      <div class="block-chip genesis">🏁 #0 GENESIS</div>
+    </div>
+  </div>
+</div>
+
+<div class="event-log">
+  <div class="log-title">📡 EVENT LOG</div>
+  <div id="log-entries">
+    <div class="log-entry log-system"><span class="log-time">[00:00]</span>Sistem siap. Tekan MULAI RACE untuk memulai simulasi.</div>
+  </div>
+</div>
+
+<script>
+  let raceInterval = null;
+  let honestBlocks = 1;
+  let attackerBlocks = 1;
+  let startTime = null;
+  let running = false;
+
+  document.getElementById('sim-speed').oninput = function() {
+    document.getElementById('speed-val').textContent = this.value + 'x';
+    if (running) { stopRace(); startRace(); }
+  };
+
+  function updatePower(val) {
+    document.getElementById('power-val').textContent = val + '%';
+    document.getElementById('attacker-bar').style.width = val + '%';
+    document.getElementById('honest-bar').style.width = (100 - val) + '%';
+    document.getElementById('honest-pct').textContent = 'Hash Power: ' + (100 - val) + '%';
+    document.getElementById('attacker-pct').textContent = 'Hash Power: ' + val + '%';
+  }
+
+  function getElapsed() {
+    if (!startTime) return '00:00';
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  }
+
+  function addLog(msg, cls) {
+    const el = document.getElementById('log-entries');
+    const div = document.createElement('div');
+    div.className = 'log-entry ' + cls;
+    div.innerHTML = `<span class="log-time">[${getElapsed()}]</span>${msg}`;
+    el.prepend(div);
+    while (el.children.length > 40) el.removeChild(el.lastChild);
+  }
+
+  function hashSnippet() {
+    const chars = '0123456789abcdef';
+    let h = '0000';
+    for (let i = 0; i < 4; i++) h += chars[Math.floor(Math.random()*16)];
+    return h + '...';
+  }
+
+  function addBlock(chainId, index, isGenesis) {
+    const track = document.getElementById(chainId + '-chain');
+    const chip = document.createElement('div');
+    chip.className = 'block-chip ' + (isGenesis ? 'genesis' : chainId + '-block');
+    chip.innerHTML = (chainId === 'honest' ? '⬡' : '☠') + ` #${index} <span style="opacity:0.5;font-size:0.6em">${hashSnippet()}</span>`;
+    track.appendChild(chip);
+    track.scrollTop = track.scrollHeight;
+  }
+
+  function updateRaceBar() {
+    const total = honestBlocks + attackerBlocks;
+    const hp = Math.round((honestBlocks / total) * 100);
+    const ap = 100 - hp;
+    document.getElementById('prog-honest').style.width = Math.max(hp, 8) + '%';
+    document.getElementById('prog-attacker').style.width = Math.max(ap, 8) + '%';
+    document.getElementById('honest-count').textContent = honestBlocks;
+    document.getElementById('attacker-count').textContent = attackerBlocks;
+  }
+
+  function startRace() {
+    if (running) return;
+    running = true;
+    startTime = startTime || Date.now();
+
+    const attackerPower = parseInt(document.getElementById('attacker-power').value) / 100;
+    const honestPower = 1 - attackerPower;
+    const speed = parseInt(document.getElementById('sim-speed').value);
+    const baseInterval = Math.max(200, 1500 / speed);
+
+    addLog('Race dimulai! Honest: ' + Math.round(honestPower*100) + '% vs Attacker: ' + Math.round(attackerPower*100) + '%', 'log-system');
+
+    raceInterval = setInterval(() => {
+      const target = parseInt(document.getElementById('target-blocks').value);
+
+      // Probabilistic mining
+      const rand = Math.random();
+      if (rand < honestPower * 0.7) {
+        honestBlocks++;
+        addBlock('honest', honestBlocks - 1);
+        addLog(`Block #${honestBlocks-1} ditambahkan ke jaringan jujur · hash: ${hashSnippet()}`, 'log-honest');
+      }
+      if (Math.random() < attackerPower * 0.7) {
+        attackerBlocks++;
+        addBlock('attacker', attackerBlocks - 1);
+        addLog(`Block #${attackerBlocks-1} ditambang penyerang (tersembunyi) · hash: ${hashSnippet()}`, 'log-attacker');
+      }
+
+      updateRaceBar();
+
+      const banner = document.getElementById('status-banner');
+
+      if (honestBlocks >= target || attackerBlocks >= target) {
+        stopRace();
+        if (attackerBlocks > honestBlocks) {
+          banner.style.display = 'block';
+          banner.className = 'status-banner banner-attacker';
+          banner.innerHTML = '☠ PENYERANG MENANG! Chain tersembunyi lebih panjang — DOUBLE SPEND BERHASIL!';
+          addLog('⚠ SERANGAN 51% BERHASIL! Penyerang memiliki chain lebih panjang dan bisa broadcast untuk menggantikan chain jujur.', 'log-attacker');
+        } else {
+          banner.style.display = 'block';
+          banner.className = 'status-banner banner-honest';
+          banner.innerHTML = '⬡ JARINGAN JUJUR MENANG! Blockchain aman — serangan gagal!';
+          addLog('✅ Jaringan jujur berhasil mempertahankan chain terpanjang. Serangan penyerang tidak diakui.', 'log-honest');
+        }
+      }
+    }, baseInterval);
+  }
+
+  function stopRace() {
+    clearInterval(raceInterval);
+    running = false;
+    addLog('Simulasi dihentikan.', 'log-system');
+  }
+
+  function resetRace() {
+    stopRace();
+    honestBlocks = 1;
+    attackerBlocks = 1;
+    startTime = null;
+    document.getElementById('honest-count').textContent = '1';
+    document.getElementById('attacker-count').textContent = '1';
+    document.getElementById('honest-chain').innerHTML = '<div class="block-chip genesis">🏁 #0 GENESIS</div>';
+    document.getElementById('attacker-chain').innerHTML = '<div class="block-chip genesis">🏁 #0 GENESIS</div>';
+    document.getElementById('log-entries').innerHTML = '<div class="log-entry log-system"><span class="log-time">[00:00]</span>Reset. Siap untuk simulasi baru.</div>';
+    document.getElementById('status-banner').style.display = 'none';
+    document.getElementById('prog-honest').style.width = '50%';
+    document.getElementById('prog-attacker').style.width = '50%';
+  }
+</script>
+</body>
+</html>
